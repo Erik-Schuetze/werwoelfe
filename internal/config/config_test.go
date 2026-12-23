@@ -56,6 +56,54 @@ func TestLoadModelDefaultsAndOverrides(t *testing.T) {
 	}
 }
 
+func TestLoadRestrictsModelBaseURL(t *testing.T) {
+	players := make([]Player, 8)
+	for index := range players {
+		players[index] = Player{ID: string(rune('a' + index)), Name: "Player"}
+	}
+	tests := []struct {
+		name    string
+		baseURL string
+		wantErr bool
+	}{
+		{name: "canonical", baseURL: "https://api.deepseek.com"},
+		{name: "trailing slash", baseURL: "https://api.deepseek.com/"},
+		{name: "plain http rejected", baseURL: "http://api.deepseek.com", wantErr: true},
+		{name: "lookalike host rejected", baseURL: "https://api.deepseek.com.evil.example", wantErr: true},
+		{name: "other host rejected", baseURL: "https://evil.example", wantErr: true},
+		{name: "userinfo rejected", baseURL: "https://api.deepseek.com@evil.example", wantErr: true},
+		{name: "path rejected", baseURL: "https://api.deepseek.com/v1", wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			data, err := json.Marshal(struct {
+				Players []Player       `json:"players"`
+				Model   map[string]any `json:"model"`
+			}{Players: players, Model: map[string]any{"base_url": test.baseURL}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "config.json")
+			if err := os.WriteFile(path, data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := Load(path)
+			if test.wantErr {
+				if err == nil {
+					t.Fatalf("base_url %q was accepted", test.baseURL)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("base_url %q was rejected: %v", test.baseURL, err)
+			}
+			if cfg.Model.BaseURL != test.baseURL {
+				t.Fatalf("base_url = %q, want %q", cfg.Model.BaseURL, test.baseURL)
+			}
+		})
+	}
+}
+
 func TestLoadRejectsOutOfRangeTemperature(t *testing.T) {
 	players := make([]Player, 8)
 	for index := range players {

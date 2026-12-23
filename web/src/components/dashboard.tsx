@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { GameConfigInput, GameSummary, LaunchGameInput, PlayerInput } from "@/lib/game";
 import type { DeploymentMode } from "@/lib/mode";
+import { operatorFetch } from "@/lib/operator-fetch";
 import { gamePath } from "@/lib/viewer-routes";
 import { RunCard } from "@/components/run-card";
 
@@ -216,7 +217,7 @@ export function Dashboard({ initialGames, mode = "operator" }: { initialGames: G
     const request: LaunchGameInput = { config: requestConfig, seed };
     setLaunching(true);
     try {
-      const response = await fetch("/api/games", {
+      const response = await operatorFetch("/api/games", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(request),

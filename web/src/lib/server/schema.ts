@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { ALLOWED_MODEL_BASE_URL, isAllowedModelBaseUrl } from "@/lib/model-base-url";
+
 export const playerSchema = z
   .object({
     id: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/),
@@ -17,7 +19,13 @@ export const gameConfigSchema = z
     roles: z.array(z.enum(["werewolf", "villager", "seer"])).optional(),
     model: z
       .object({
-        base_url: z.string().url().optional(),
+        // The engine sends DEEPSEEK_API_KEY as a Bearer token to this origin, so
+        // it is restricted to the same single trusted origin the engine enforces.
+        base_url: z
+          .string()
+          .max(256)
+          .refine(isAllowedModelBaseUrl, `model.base_url must be ${ALLOWED_MODEL_BASE_URL}.`)
+          .optional(),
         name: z.string().trim().min(1).max(128).optional(),
         max_retries: z.number().int().min(0).max(10).optional(),
         temperature: z.number().min(0).max(2).optional(),

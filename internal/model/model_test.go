@@ -176,6 +176,77 @@ func TestUnknownActionTypeStillFailsValidation(t *testing.T) {
 	}
 }
 
+func TestDeepSeekRejectsUntrustedBaseURLBeforeSendingKey(t *testing.T) {
+	// Every one of these would have received `Authorization: Bearer <key>`.
+	// The constructor must refuse them before a request can be built.
+	untrusted := []string{
+		"http://api.deepseek.com",
+		"https://api.deepseek.com.evil.example",
+		"https://evil.example",
+		"https://api.deepseek.com@evil.example",
+		"https://user:pass@api.deepseek.com",
+		"https://api.deepseek.com/v1",
+		"https://api.deepseek.com?x=1",
+		"https://api.deepseek.com#frag",
+		"https://api.deepseek.com:8443",
+		"http://127.0.0.1:8080",
+		" https://api.deepseek.com",
+		"https://api.deepseek.com\\@evil.example",
+	}
+	for _, baseURL := range untrusted {
+		t.Run(baseURL, func(t *testing.T) {
+			client, err := NewDeepSeek(baseURL, "secret-key", "test-model", 1.0, nil)
+			if err == nil {
+				t.Fatalf("base_url %q was accepted", baseURL)
+			}
+			if client != nil {
+				t.Fatal("client was returned alongside an error")
+			}
+			if !strings.Contains(err.Error(), "base_url") {
+				t.Fatalf("error %q does not identify model.base_url", err)
+			}
+		})
+	}
+}
+
+func TestDeepSeekAcceptsOnlyTheProductionOriginByDefault(t *testing.T) {
+	for _, baseURL := range []string{
+		"https://api.deepseek.com",
+		"https://api.deepseek.com/",
+		"https://API.DEEPSEEK.COM",
+		"https://api.deepseek.com:443",
+	} {
+		client, err := NewDeepSeek(baseURL, "secret-key", "test-model", 1.0, nil)
+		if err != nil {
+			t.Fatalf("base_url %q was rejected: %v", baseURL, err)
+		}
+		if client.baseURL != DefaultBaseURL {
+			t.Fatalf("base_url normalized to %q, want %q", client.baseURL, DefaultBaseURL)
+		}
+	}
+}
+
+func TestDeepSeekTrustedOriginsHookIsExplicit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"{\"type\":\"pass\"}"}}]}`))
+	}))
+	defer server.Close()
+
+	client, err := NewDeepSeekWithTrustedOrigins(server.URL, "test-key", "test-model", 1.0, server.Client(), []string{server.URL})
+	if err != nil {
+		t.Fatalf("explicitly trusted test origin rejected: %v", err)
+	}
+	if _, err := client.CompleteJSON(context.Background(), []Message{{Role: "user", Content: "x"}}); err != nil {
+		t.Fatalf("request to trusted test origin failed: %v", err)
+	}
+
+	// The same loopback URL is still refused under the production allowlist.
+	if _, err := NewDeepSeek(server.URL, "test-key", "test-model", 1.0, server.Client()); err == nil {
+		t.Fatal("production constructor accepted an httptest URL")
+	}
+}
+
 func TestDeepSeekClientSendsJSONModeAndReturnsContent(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Bearer test-key" {
@@ -211,7 +282,7 @@ func TestDeepSeekClientSendsJSONModeAndReturnsContent(t *testing.T) {
 		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"{\"type\":\"pass\"}"}}]}`))
 	}))
 	defer server.Close()
-	client, err := NewDeepSeek(server.URL, "test-key", "test-model", 1.3, server.Client())
+	client, err := NewDeepSeekWithTrustedOrigins(server.URL, "test-key", "test-model", 1.3, server.Client(), []string{server.URL})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/eschuetze/werwoelfe/internal/game"
+	"github.com/eschuetze/werwoelfe/internal/model"
 )
 
 type Player struct {
@@ -65,7 +66,10 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("config requires 8 to 18 players, got %d", len(cfg.Players))
 	}
 	if cfg.Model.BaseURL == "" {
-		cfg.Model.BaseURL = "https://api.deepseek.com"
+		cfg.Model.BaseURL = model.DefaultBaseURL
+	}
+	if err := model.ValidateBaseURL(cfg.Model.BaseURL); err != nil {
+		return Config{}, err
 	}
 	if cfg.Model.Name == "" {
 		cfg.Model.Name = "deepseek-flash"

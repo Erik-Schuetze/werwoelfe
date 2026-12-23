@@ -22,6 +22,19 @@ export async function register(): Promise<void> {
     return;
   }
 
+  // Make the unauthenticated-by-default state explicit: without a bearer token
+  // the mutating operator API is protected only by Host/Origin/Content-Type
+  // checks and must stay on a trusted LAN.
+  if (
+    !process.env.WERWOELFE_OPERATOR_TOKEN?.trim() &&
+    !process.env.WERWOELF00FE_OPERATOR_TOKEN?.trim()
+  ) {
+    console.warn(
+      "WERWOELFE_OPERATOR_TOKEN is not set: operator mutations rely on Host/Origin/Content-Type " +
+        "checks only. Keep the operator console on a trusted LAN or set a bearer token.",
+    );
+  }
+
   const [{ runtimeKind, registerRuntime }, runner] = await Promise.all([
     import("@/lib/server/runtime"),
     import("@/lib/server/runner"),

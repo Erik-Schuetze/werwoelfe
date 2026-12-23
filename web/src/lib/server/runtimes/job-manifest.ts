@@ -58,6 +58,11 @@ export function jobManifest(request: {
         metadata: { labels },
         spec: {
           restartPolicy: "Never",
+          // The game only needs the mounted config/output/control volumes and the
+          // DeepSeek key from its Secret; it never calls the Kubernetes API. Do not
+          // automount a ServiceAccount token into the pod — that token would be a
+          // second credential reachable through the same SSRF/base_url surface.
+          automountServiceAccountToken: false,
           // Matches today's `docker stop --time 10`, so a stop is equally gentle either way.
           terminationGracePeriodSeconds: 10,
           // Longhorn RWO is single-attach: the pod that mounts the run's PVC must be this node.
