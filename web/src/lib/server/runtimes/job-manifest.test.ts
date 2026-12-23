@@ -23,6 +23,7 @@ type Manifest = {
       metadata: { labels: Record<string, string> };
       spec: {
         restartPolicy: string;
+        automountServiceAccountToken: boolean;
         terminationGracePeriodSeconds: number;
         nodeName: string;
         securityContext: {
@@ -118,6 +119,13 @@ test("pins the pod to the console's node and never restarts it", () => {
   assert.equal(pod.restartPolicy, "Never");
   assert.equal(pod.terminationGracePeriodSeconds, 10);
   assert.equal(pod.nodeName, "console-node-1");
+});
+
+test("does not automount a ServiceAccount token into the game pod", () => {
+  // The game pod only needs its mounted run volume and the DeepSeek Secret; a
+  // ServiceAccount token would be another credential reachable from the engine.
+  const pod = build().spec.template.spec;
+  assert.equal(pod.automountServiceAccountToken, false);
 });
 
 test("mounts the run's PVC via subPath, with input read-only", () => {

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { GameDetail as GameDetailData } from "@/lib/game";
 import type { DeploymentMode } from "@/lib/mode";
+import { operatorFetch } from "@/lib/operator-fetch";
 import { buildBeats, buildPlayerIndex, groupBeatsByAct } from "@/lib/beats";
 import { buildCast } from "@/lib/cast";
 import { alignmentGap, deriveBeliefs, deriveGroundTruth } from "@/lib/truth";
@@ -182,7 +183,7 @@ export function GameDetail({
     setUpdating(true);
     setActionError(null);
     try {
-      const response = await fetch(gameApiPath(mode, game.id), { method: "DELETE" });
+      const response = await operatorFetch(gameApiPath(mode, game.id), { method: "DELETE" });
       const payload = (await response.json()) as { error?: string; game?: GameDetailData };
       if (!response.ok || !payload.game) {
         setActionError(payload.error || "Could not stop the game.");
@@ -200,7 +201,7 @@ export function GameDetail({
     setUpdating(true);
     setActionError(null);
     try {
-      const response = await fetch(gameApiPath(mode, game.id), {
+      const response = await operatorFetch(gameApiPath(mode, game.id), {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action }),
@@ -223,7 +224,11 @@ export function GameDetail({
     setUpdating(true);
     setActionError(null);
     try {
-      const response = await fetch(gameApiPath(mode, game.id), { method: "POST" });
+      const response = await operatorFetch(gameApiPath(mode, game.id), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
       const payload = (await response.json()) as { error?: string; game?: GameDetailData };
       if (!response.ok || !payload.game) {
         setActionError(payload.error || "Could not restart the game.");

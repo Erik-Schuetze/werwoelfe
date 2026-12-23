@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 
 import { listGames } from "@/lib/server/db";
+import { guardOperatorMutation } from "@/lib/server/operator-guard";
 import { startGame } from "@/lib/server/runner";
 import { launchRequestSchema } from "@/lib/server/schema";
 
@@ -10,6 +11,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  await connection();
+  const guard = guardOperatorMutation(request, { requireJson: true });
+  if (guard) {
+    return guard;
+  }
   let body: unknown;
   try {
     body = await request.json();

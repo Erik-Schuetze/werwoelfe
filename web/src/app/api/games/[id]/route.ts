@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { guardOperatorMutation } from "@/lib/server/operator-guard";
 import { pauseRunningGame, refreshGame, restartGame, resumePausedGame, stopGame } from "@/lib/server/runner";
 
 export async function GET(_request: Request, context: RouteContext<"/api/games/[id]">) {
@@ -12,8 +13,12 @@ export async function GET(_request: Request, context: RouteContext<"/api/games/[
   return Response.json({ game });
 }
 
-export async function DELETE(_request: Request, context: RouteContext<"/api/games/[id]">) {
+export async function DELETE(request: Request, context: RouteContext<"/api/games/[id]">) {
   await connection();
+  const guard = guardOperatorMutation(request, { requireJson: false });
+  if (guard) {
+    return guard;
+  }
   const { id } = await context.params;
   try {
     return Response.json({ game: await stopGame(id) });
@@ -23,8 +28,12 @@ export async function DELETE(_request: Request, context: RouteContext<"/api/game
   }
 }
 
-export async function POST(_request: Request, context: RouteContext<"/api/games/[id]">) {
+export async function POST(request: Request, context: RouteContext<"/api/games/[id]">) {
   await connection();
+  const guard = guardOperatorMutation(request, { requireJson: true });
+  if (guard) {
+    return guard;
+  }
   const { id } = await context.params;
   try {
     return Response.json({ game: await restartGame(id) }, { status: 201 });
@@ -36,6 +45,10 @@ export async function POST(_request: Request, context: RouteContext<"/api/games/
 
 export async function PATCH(request: Request, context: RouteContext<"/api/games/[id]">) {
   await connection();
+  const guard = guardOperatorMutation(request, { requireJson: true });
+  if (guard) {
+    return guard;
+  }
   const { id } = await context.params;
   let body: unknown;
   try {

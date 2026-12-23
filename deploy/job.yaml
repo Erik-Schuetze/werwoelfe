@@ -7,6 +7,7 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      automountServiceAccountToken: false
       containers:
         - name: game
           image: ghcr.io/example/werwoelfe:latest
